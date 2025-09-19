@@ -1,0 +1,519 @@
+EASY
+1. SELECT * FROM classicmodels.customers;
+
+2. SELECT * FROM classicmodels.products
+   limit 5;
+   
+3. SELECT * FROM classicmodels.employees
+   where officeCode = 1;  ---> Note: officeCode is a string, so safer to write WHERE officeCode = '1')
+									Even if it works numerically, it's technically a VARCHAR.
+   
+4. SELECT * FROM classicmodels.orders
+   where orderDate > 2004-01-01;
+   
+5. SELECT * FROM classicmodels.products
+   where MSRP > 100;
+   
+6. SELECT concat(lastName, ' ', firstName)as fullName, jobTitle FROM classicmodels.employees;
+
+7. SELECT * FROM classicmodels.customers
+   where country = 'USA';   ---> for string we have to use singlecote(' ')
+   
+8. SELECT * FROM classicmodels.payments
+   where paymentDate = 2004-10-19;
+   
+9. SELECT productCode, productName FROM classicmodels.products
+   where productLine = 'Classic Cars';
+   
+10. SELECT email FROM classicmodels.employees
+    order by email;  --> Optional: SELECT DISTINCT email if you want unique emails only
+	
+MEDIUM
+11. USE classicmodels;
+    select c.customerName, e.lastName, e.firstName 
+    FROM customers c
+    INNER JOIN employees e
+    ON c.salesRepEmployeeNumber = e.employeeNumber;
+	
+12. USE classicmodels;
+    select c.customerName, count(o.customerNumber)AS totalNumberOfOrders 
+    FROM customers c
+    INNER JOIN orders o
+    ON o.customerNumber = c.customerNumber
+    group by customerName;
+	
+13. USE classicmodels;
+    select c.customerName, sum(p.amount)AS totalPayments 
+    FROM customers c
+    INNER JOIN payments p
+    ON c.customerNumber = p.customerNumber
+    group by customerName;
+	
+14. USE classicmodels;
+    select o.orderNumber, o.orderDate, o.requiredDate, o.shippedDate, o.status,  c.customerName 
+    FROM customers c
+    INNER JOIN orders o
+    ON c.customerNumber = o.customerNumber;
+
+15. USE classicmodels;
+    select productName, textDescription AS productLineDescription 
+    FROM products p
+    INNER JOIN productlines pl
+    ON p.productLine = pl.productLine;
+	
+16. USE classicmodels;
+    select productLine, count(productName) AS numberOfProducts
+    FROM products p
+    group by productLine;
+	
+17. USE classicmodels;
+    select concat(e.lastName, ' ', e.firstName)AS employee, concat(m.lastName, ' ', m.firstName)AS manager 
+    FROM employees e
+    inner join employees m
+    on m.employeeNumber = e.reportsTo;  ---> this is imp if you give on e.employeeNumber = m.reportsTo
+											 then for manager col we get employee, for employee col we get manager
+											 
+18. USE classicmodels;
+    select concat(e.lastName, ' ', e.firstName)AS employee, o.city, o.country 
+    FROM employees e
+    inner join offices o
+    on e.officeCode = o.officeCode;
+	
+19. USE classicmodels;
+    select p.productName, avg(o.priceEach)AS priceEach
+    FROM products p
+    inner join orderdetails o
+    on p.productCode = o.productCode
+    group by productName;  ---> Optional: Round the result for readability
+	
+20. USE classicmodels;
+    select concat(e.lastName, ' ', e.firstName)AS employee, count(c.salesRepEmployeeNumber)AS numberOfCustomers
+    FROM employees e
+    inner join customers c
+    on e.employeeNumber = c.salesRepEmployeeNumber
+    group by employee;  ---> Optional: Add HAVING count(...) > 0 to exclude sales reps with no customers
+
+DIFFICULT
+21. USE classicmodels;
+    select distinct(c.customerNumber), c.customerName 
+    FROM customers c
+    inner join payments p
+    on c.customerNumber = p.customerNumber
+    where (select count(p.customerNumber)from payments group by p.customerNumber)>2;
+		---> This subquery returns multiple rows (a count per customer), but you're using it in a scalar
+       		WHERE clause — which expects one value.
+			    The subquery returns multiple values — one for each customer in the payments table.
+			     GROUP BY p.customerNumber creates one row per customer.
+			     SELECT COUNT(p.customerNumber) returns a list of counts (e.g., 5, 3, 7, 1, ...).
+			    You are trying to compare this list of values with > 2
+	so correct query is
+	
+	USE classicmodels;
+	SELECT c.customerNumber, c.customerName
+	FROM customers c
+	JOIN payments p 
+	ON c.customerNumber = p.customerNumber
+	GROUP BY c.customerNumber, c.customerName
+	HAVING COUNT(p.checkNumber) > 2;
+	
+	or
+	
+	SELECT customerNumber, customerName
+	FROM customers
+	WHERE customerNumber IN (
+		SELECT customerNumber
+		FROM payments
+		GROUP BY customerNumber
+		HAVING COUNT(checkNumber) > 2
+	);
+
+22. USE classicmodels;
+    select productCode, productName, productLine
+    from products
+    where productCode not in (
+	   select distinct(productCode)
+       from orderdetails
+    );
+	
+23. USE classicmodels;
+    SELECT employeeNumber, firstName, lastName, jobTitle
+    FROM employees
+    WHERE reportsTo IS NULL;
+	
+24. USE classicmodels;
+    select customerNumber, customerName, country
+    from customers
+    where customerNumber not in (
+	    select distinct(customerNumber)
+        from orders
+    );
+	
+25. USE classicmodels;
+    select p.customerNumber, sum(p.amount) AS totalPayment
+    from customers c
+    inner join payments p
+    group by p.customerNumber
+    order by totalPayment desc
+    limit 3;
+	   here i miss the ON condition. Below is correct code
+		SELECT c.customerNumber, c.customerName, SUM(p.amount) AS totalPayment
+		FROM customers c
+		JOIN payments p ON c.customerNumber = p.customerNumber
+		GROUP BY c.customerNumber, c.customerName
+		ORDER BY totalPayment DESC
+		LIMIT 3;
+	
+26. USE classicmodels;
+    select distinct(e.employeeNumber), concat(e.lastName, ' ', e.firstName)AS fullName
+    from employees e
+    inner join offices o
+	ON e.officeCode = o.officeCode
+    where o.country = 'USA';
+	
+27. select c.customerNumber, c.customerName, count(distinct od.productCode)as uniqueProducts
+    FROM customers c
+    JOIN orders o ON c.customerNumber = o.customerNumber
+    JOIN orderdetails od ON o.orderNumber = od.orderNumber
+    group by c.customerNumber, c.customerName
+    having uniqueProducts > 5;
+	
+28. SELECT productCode, productName, MSRP
+    FROM products
+    WHERE MSRP = (SELECT MAX(MSRP) FROM products);
+	
+29. USE classicmodels;
+    SELECT o.officeCode, o.city, count(distinct e.employeeNumber)AS numOfEmp
+    from offices o
+    inner join employees e
+    ON o.officeCode = e.officeCode
+    group by o.officeCode, o.city
+    having numOfEmp > 5;   ---> here in COUNT we have to put what we are counting 
+								here we are counting num of employees in one office so we put employeeNumber
+								
+30. SELECT c.customerNumber, c.customerName, p.amount
+    FROM customers c
+    JOIN payments p ON c.customerNumber = p.customerNumber
+    WHERE p.amount > (
+       SELECT AVG(amount) FROM payments
+    );
+	
+DAY 2
+EASY
+1. USE classicmodels;
+   SELECT productCode, productName
+   from products
+   where productName = 'M';
+       --->You're checking for exact match (=), but we want names starting with 'M'.
+	       correct code is
+		SELECT productCode, productName
+		FROM products
+		WHERE productName LIKE 'M%';
+		
+		For this actual code is because product name is like '1940 chips' like this so,
+		WHERE SUBSTRING_INDEX(productName, ' ', -1) LIKE 'M%'; 
+		we have write like this
+
+   
+2. SELECT customerName
+   from customers
+   where country = 'france';
+   
+3. SELECT concat(contactFirstName, ' ', contactLastName)
+   from customers
+   order by contactFirstName;
+       ---> Optional: You might want to ORDER BY contactLastName, contactFirstName for full name sorting.
+
+
+4. SELECT productName, quantityInStock
+   from products
+   where quantityInStock > 5000;
+
+5. SELECT orderNumber, shippedDate
+   from orders
+   where shippedDate < '2004-12-31';
+
+6. SELECT customerNumber, paymentDate, amount, checkNumber
+   from payments
+   where checkNumber = 'JM555205';
+
+7. SELECT productName, MSRP
+   from products
+   where buyPrice > 50;
+       ---> You could add ORDER BY MSRP DESC if you want a ranking view.
+
+8. SELECT employeeNumber 
+   from employees
+   where jobTitle = 'Sales Rep';
+
+9. SELECT e.employeeNumber, e.officeCode 
+   from employees e
+   inner join offices o
+   on e.officeCode = o.officeCode
+   where o.city = 'San Francisco';
+
+10. SELECT distinct productLine 
+    from products;
+
+MEDIUM
+11. SELECT c.customerNumber, c.customerName, count(o.orderNumber)as numOfOrders
+    from customers c
+    inner join orders o 
+    on c.customerNumber = o.customerNumber
+    group by c.customerNumber, c.customerName;
+
+12. SELECT o.country, sum(p.amount)
+    from offices o 
+    inner join employees e on e.officeCode = o.officeCode
+    inner join customers c on e.employeeNumber = c.salesRepEmployeeNumber
+    inner join payments p on c.customerNumber = p.customerNumber
+    group by o.country;
+	
+13. SELECT productLine, avg(buyPrice)as avgBuyPrice
+    from products
+    group by productLine;
+
+14. SELECT orderNumber, count(productCode) as numOfProducts
+    from orderdetails
+    group by orderNumber;
+
+15. SELECT c.customerNumber, c.customerName, count(p.checkNumber)numOfPayments
+    from customers c
+    inner join payments p
+    on c.customerNumber = p.customerNumber
+    group by c.customerNumber, c.customerName
+    having numOfPayments > 1;
+
+16. SELECT distinct(e.employeeNumber), concat(e.lastName, ' ', e.firstName), o.city
+    from employees e
+    inner join offices o 
+    on e.officeCode = o.officeCode;
+
+17. SELECT o.officeCode, o.city, count(e.employeeNumber) as numOfEmployees
+    from offices o 
+    inner join employees e
+    on o.officeCode = e.officeCode
+    group by e.officeCode;
+	    --->You're grouping by e.officeCode, but it’s better to group by o.officeCode (for clarity and safety).
+
+18. SELECT c.customerName, count(od.productCode) as numOfProducts
+    from customers c 
+    inner join orders o on c.customerNumber = o.customerNumber
+    inner join orderdetails od on o.orderNumber = od.orderNumber
+    group by c.customerName;
+	    ---> You should count distinct productCode if you want the number of unique products (not total quantity).
+		    COUNT(DISTINCT od.productCode) AS numOfProducts
+
+19. SELECT o.orderNumber, SUM(od.priceEach * od.quantityOrdered) AS totalOrderValue
+    FROM orders o
+    JOIN orderdetails od ON o.orderNumber = od.orderNumber
+    GROUP BY o.orderNumber;
+
+
+20. select customerNumber, customerName
+    from customers
+    where customerNumber not in(
+    SELECT c.customerNumber
+        from customers c
+        inner join payments p
+        on c.customerNumber = p.customerNumber
+        group by c.customerNumber
+    ); 
+
+DIFFICULT
+21. select productCode, count(orderNumber)as numOfOrders
+    from orderdetails
+    group by productCode
+    having numOfOrders > 10; 
+
+22. select distinct customerNumber
+    from orders
+    where customerNumber not in(
+	    select distinct customerNumber
+        from payments
+	);
+
+23. select distinct employeeNumber, concat(lastName, ' ', firstName)as fullName
+    from employees 
+    where employeeNumber in(select distinct reportsTo from employees);
+
+25. select distinct p.productLine, count(p.productCode)as numOfProducts
+    from products p
+    inner join orderdetails o 
+    on p.productCode = o.productCode
+    group by p.productLine
+    having numOfProducts < 5;
+	
+26. select distinct productCode, count(productCode)as numOfProducts
+    from orderdetails
+    group by productCode
+    order by numOfProducts desc
+    limit 3;
+
+29. SELECT YEAR(orderDate) AS orderYear, COUNT(orderNumber) AS totalOrders
+    FROM orders
+    GROUP BY YEAR(orderDate)
+    ORDER BY orderYear;
+		
+		if we want to group by month and year of multiple years then
+		SELECT 
+			YEAR(orderDate) AS orderYear,
+			MONTH(orderDate) AS orderMonth,
+			COUNT(orderNumber) AS totalOrders
+		FROM orders
+		GROUP BY YEAR(orderDate), MONTH(orderDate)
+		ORDER BY orderYear, orderMonth;
+		
+		if we want to group by only month then
+		SELECT 
+			MONTH(orderDate) AS orderMonth,
+			COUNT(orderNumber) AS totalOrders
+		FROM orders
+		GROUP BY MONTH(orderDate)
+		ORDER BY orderMonth;
+		
+		if we want month name then
+		MONTHNAME(orderDate) AS monthName
+
+
+:CTE:
+EASY
+1. USE classicmodels;
+   with total_payment as(
+	   select c.customerNumber, c.customerName, sum(p.amount) as total_payment
+       from payments p 
+       inner join customers c
+       on p.customerNumber = c.customerNumber
+       group by c.customerNumber, c.customerName
+   )
+   select * from total_payment;
+   
+2. with emp_manager_table as(
+	   select distinct(ee.employeeNumber), concat(ee.firstName, ' ', ee.lastName)as fullName, concat(e.firstName, ' ', e.lastName)as manager
+       from employees e 
+       inner join employees ee
+       on ee.reportsTo = e.employeeNumber
+   )
+   select * from emp_manager_table;
+
+3. with num_of_orders as(
+	   select status , count(status)as total_numOf_orders
+       from orders
+	   group by status
+   )
+   select * from num_of_orders;
+
+4. with num_of_orders as(
+	   select productName ,MSRP as USD, (MSRP * 83.2)as Rupees
+       from products
+   )
+   select * from num_of_orders;
+
+5. with num_of_orders as(
+	   select employeeNumber , concat(firstName, lastName)as fullName
+       from employees
+       where reportsTo is Null
+   )
+   select * from num_of_orders;
+
+MEDIUM
+6. with num_of_orders as(
+	   select distinct reportsTo, count(employeeNumber)
+       from employees
+       group by reportsTo
+   )
+   select * from num_of_orders;
+
+7. with num_of_orders as(
+	   select c.customerNumber, c.customerName, count(o.orderNumber)as num_orders
+       from customers c
+       inner join orders o
+       on c.customerNumber = o.customerNumber
+       group by c.customerNumber, c.customerName
+       having num_orders > 5
+   )
+   select * from num_of_orders;
+
+8. with num_of_orders as(
+	   select productCode, productName
+       from products 
+       where productCode not in (
+       select distinct productCode
+       from orderdetails
+       )
+   )
+   select * from num_of_orders;
+
+9. with num_of_orders as(
+	   select c.customerNumber, c.customerName, sum(p.amount)as total_amount
+       from customers c 
+       inner join payments p 
+       on c.customerNumber = p.customerNumber
+       group by c.customerNumber, c.customerName
+       order by total_amount desc
+       limit 3
+   )
+   select * from num_of_orders;
+
+10. with num_of_orders as(
+	    select ee.employeeNumber, ee.lastName, ee.firstName
+        from employees e
+        inner join employees ee
+        on e.employeeNumber = ee.reportsTo
+        where e.officeCode = ee.officeCode
+    )
+    select * from num_of_orders;
+
+DIFFICULT
+14. with product as(
+	    select productCode, productLine, productName
+        from products
+        order by productLine
+    ),
+    avg_order as (
+	    select distinct productCode, avg(quantityOrdered)as avg_order_quantity
+        from orderdetails
+        group by productCode
+    )
+    select p.productLine, round(avg(ao.avg_order_quantity),2)as avgOrderQuantity 
+    from avg_order ao
+    inner join product p 
+    on ao.productCode = p.productCode
+    group by p.productLine
+    order by p.productLine;
+
+15. WITH order_rank AS (
+        SELECT 
+            customerNumber, orderNumber, orderDate,
+            RANK() OVER(PARTITION BY customerNumber ORDER BY orderDate DESC) AS ordered_rank
+        FROM orders
+    )
+    SELECT orr.customerNumber, orr.orderDate, orr.orderNumber, od.productCode, productName
+    from order_rank orr
+    inner join orderdetails od on orr.orderNumber = od.orderNumber
+    inner join products p on p.productCode = od.productCode
+    where ordered_rank = 1;
+
+
+difficult
+other series
+3. USE classicmodels;
+   with total_pur as(
+   SELECT customerNumber, 
+   sum(quantityOrdered * priceEach) as total_purshase
+   from orders o 
+   inner join orderdetails od 
+   on o.orderNumber = od.orderNumber
+   GROUP BY customerNumber
+   )
+   select customerNumber, total_purshase,
+   case
+	   when rank() over(order by total_purshase desc) <= 5 then "Platinum"
+       when rank() over(order by total_purshase desc) <=10 then "Gold"
+       else "Silver"
+   end as loyalty_tier
+   from total_pur
+   order by customerNumber;
+
+
+
+
